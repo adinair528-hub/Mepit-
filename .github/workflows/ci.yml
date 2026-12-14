@@ -6,6 +6,10 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+  # Safety net: `push` events do not create runs on this fork, so CI also runs
+  # on a schedule. See scripts/dispatch-ci.mjs for immediate post-push runs.
+  schedule:
+    - cron: '0 */6 * * *'
 
 concurrency:
   group: ci-${{ github.ref }}

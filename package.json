@@ -12,7 +12,9 @@
     "ui:fix": "21st check --fix",
     "ui:find": "21st find",
     "ui:context": "21st init --design-context --refresh",
-    "ui:context:check": "21st init --design-context --check"
+    "ui:context:check": "21st init --design-context --check",
+    "ci:dispatch": "node scripts/dispatch-ci.mjs",
+    "ci:push": "git push && node scripts/dispatch-ci.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.6.0",
