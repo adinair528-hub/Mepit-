@@ -101,6 +101,12 @@ export async function getProjectsByStatus(
   return apiFetch<Project[]>(`/api/projects/by-status/${encodeURIComponent(status)}`);
 }
 
+export async function getProjectsByStatuses(
+  statuses: Project['status'][],
+): Promise<Project[]> {
+  return apiFetch<Project[]>(`/api/projects?status_in=${encodeURIComponent(statuses.join(','))}`);
+}
+
 export async function getUserProjects(userId: string): Promise<Project[]> {
   return apiFetch<Project[]>(`/api/projects?submitted_by=${encodeURIComponent(userId)}`);
 }

@@ -120,6 +120,7 @@ function ValidationRulesContent() {
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-1.5">
                 <Label className="text-xs">Field Name</Label>
+                <p className="text-[11px] text-muted-foreground">Exact field key as stored on the project (e.g. built_up_area, total_tr).</p>
                 <Input
                   value={form.field_name}
                   onChange={(e) => setForm((p) => ({ ...p, field_name: e.target.value }))}
@@ -129,6 +130,7 @@ function ValidationRulesContent() {
               </div>
               <div className="space-y-1.5">
                 <Label className="text-xs">Rule Type</Label>
+                <p className="text-[11px] text-muted-foreground">required = must be filled · min/max = range check · cross_field = compare two fields.</p>
                 <select
                   value={form.rule_type}
                   onChange={(e) => setForm((p) => ({ ...p, rule_type: e.target.value as RuleType }))}
@@ -142,6 +144,10 @@ function ValidationRulesContent() {
             </div>
             <div className="space-y-1.5">
               <Label className="text-xs">Rule Expression (JSON)</Label>
+              <p className="text-[11px] text-muted-foreground">
+                Extra parameters as JSON. Examples: min/max → <code className="font-mono">{'{"min": 1}'}</code> ·
+                cross_field → <code className="font-mono">{'{"field": "carpet_area", "op": "<="}'}</code>
+              </p>
               <Input
                 value={form.rule_expression}
                 onChange={(e) => setForm((p) => ({ ...p, rule_expression: e.target.value }))}
@@ -151,10 +157,11 @@ function ValidationRulesContent() {
             </div>
             <div className="space-y-1.5">
               <Label className="text-xs">Error Message</Label>
+              <p className="text-[11px] text-muted-foreground">Message the engineer sees when this rule fails. Keep it actionable.</p>
               <Textarea
                 value={form.error_message}
                 onChange={(e) => setForm((p) => ({ ...p, error_message: e.target.value }))}
-                placeholder="Shown to the engineer when validation fails"
+                placeholder="e.g. Carpet area must be entered before submitting."
                 className="text-sm"
                 rows={2}
               />

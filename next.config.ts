@@ -14,6 +14,9 @@ const nextConfig: NextConfig = {
   turbopack: {
     root: process.cwd(),
   },
+  experimental: {
+    optimizePackageImports: ['lucide-react', '@supabase/supabase-js'],
+  },
   async headers() {
     return [{ source: '/(.*)', headers: securityHeaders }];
   },

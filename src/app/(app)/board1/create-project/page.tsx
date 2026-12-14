@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useCallback, useEffect, Suspense, useMemo, useRef } from 'react';
+import { useState, useCallback, useEffect, Suspense, useMemo, useRef, memo } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/lib/auth-context';
 import {
@@ -46,9 +46,13 @@ import {
   getComputedFields,
   flattenExtendedFields,
   collectExtendedFields,
+  CUSTOM_FIELDS_KEY,
+  CUSTOM_SECTIONS_KEY,
   type ProjectInputField,
   type ComputedFieldDef,
   type EngineeringServiceGroup,
+  type CustomFieldValue,
+  type CustomSectionData,
 } from '@/lib/project-input-config';
 import { getRequiredValidationErrors } from '@/lib/validation-engine';
 import {
@@ -71,6 +75,8 @@ interface FormState {
   carpet_area: number | null;
   saleable_area: number | null;
   leasable_area: number | null;
+  custom_fields?: Record<string, CustomFieldValue[]>;
+  custom_sections?: CustomSectionData[];
   // All design parameter fields (existing columns + extended fields, all flat)
   [key: string]: unknown;
 }
@@ -119,6 +125,8 @@ const defaultForm: FormState = {
   carpet_area: null,
   saleable_area: null,
   leasable_area: null,
+  custom_fields: {},
+  custom_sections: [],
   ...EXISTING_FIELD_DEFAULTS,
 };
 
@@ -606,6 +614,7 @@ interface FormStep {
   key: string;
   title: string;
   group?: EngineeringServiceGroup;
+  customSection?: CustomSectionData;
 }
 
 const FORM_STEPS: FormStep[] = [
@@ -720,12 +729,12 @@ function buildKpiMissingWarnings(form: FormState): KpiMissingGroup[] {
   return groups;
 }
 
-function FieldError({ error }: { error?: string }) {
+const FieldError = memo(function FieldError({ error }: { error?: string }) {
   if (!error) return null;
   return <p className="text-xs text-destructive">{error}</p>;
-}
+});
 
-function NumField({
+const NumField = memo(function NumField({
   label,
   unit,
   value,
@@ -736,6 +745,7 @@ function NumField({
   error,
   decimals,
   readOnly,
+  help,
 }: {
   label: string;
   unit: string;
@@ -747,6 +757,7 @@ function NumField({
   error?: string;
   decimals?: number;
   readOnly?: boolean;
+  help?: string;
 }) {
   return (
     <div className="space-y-1.5">
@@ -754,6 +765,7 @@ function NumField({
         {label} {unit ? <span className="text-[10px]">({unit})</span> : null}
         {readOnly && <span className="text-[10px] text-blue-500 ml-1">(computed)</span>}
       </Label>
+      {help && <p className="text-[11px] text-muted-foreground leading-snug">{help}</p>}
       <Input
         type="number"
         value={value ?? ''}
@@ -786,9 +798,9 @@ function NumField({
       <FieldError error={error} />
     </div>
   );
-}
+});
 
-function ComputedResult({
+const ComputedResult = memo(function ComputedResult({
   field,
   label,
   unit,
@@ -815,6 +827,7 @@ function ComputedResult({
         onChange={onChange}
         placeholder={calculatedValue == null ? 'Waiting for inputs' : computedNumberFormatter.format(calculatedValue)}
         decimals={2}
+        help="Auto-calculated — type to override if needed"
       />
       <p className="mt-1 text-[11px] text-emerald-800">
         Calculated: {calculatedValue == null ? 'Waiting for inputs' : computedNumberFormatter.format(calculatedValue)}
@@ -822,8 +835,9 @@ function ComputedResult({
       </p>
     </div>
   );
-}
-function SelectField({
+});
+
+const SelectField = memo(function SelectField({
   label,
   value,
   onChange,
@@ -831,6 +845,7 @@ function SelectField({
   placeholder,
   error,
   disabled = false,
+  help,
 }: {
   label: string;
   value: string;
@@ -839,10 +854,12 @@ function SelectField({
   placeholder?: string;
   error?: string;
   disabled?: boolean;
+  help?: string;
 }) {
   return (
     <div className="space-y-1.5">
       <Label className="text-xs text-muted-foreground">{label}</Label>
+      {help && <p className="text-[11px] text-muted-foreground leading-snug">{help}</p>}
       <select
         value={value}
         onChange={(e) => onChange(e.target.value)}
@@ -859,24 +876,27 @@ function SelectField({
       <FieldError error={error} />
     </div>
   );
-}
+});
 
-function TextField({
+const TextField = memo(function TextField({
   label,
   value,
   onChange,
   placeholder,
   error,
+  help,
 }: {
   label: string;
   value: string;
   onChange: (v: string) => void;
   placeholder?: string;
   error?: string;
+  help?: string;
 }) {
   return (
     <div className="space-y-1.5">
       <Label className="text-xs text-muted-foreground">{label}</Label>
+      {help && <p className="text-[11px] text-muted-foreground leading-snug">{help}</p>}
       <Input
         type="text"
         value={value}
@@ -887,22 +907,24 @@ function TextField({
       <FieldError error={error} />
     </div>
   );
-}
+});
 
 interface RepeatableEntry {
   [key: string]: string | number | null;
 }
 
-function RepeatableGroup({
+const RepeatableGroup = memo(function RepeatableGroup({
   label,
   entries,
   onChange,
   columns,
+  help,
 }: {
   label: string;
   entries: RepeatableEntry[];
   onChange: (entries: RepeatableEntry[]) => void;
   columns: { key: string; label: string; type?: 'text' | 'number' }[];
+  help?: string;
 }) {
   const addEntry = () => {
     const newEntry: RepeatableEntry = {};
@@ -921,8 +943,9 @@ function RepeatableGroup({
   return (
     <div className="space-y-2">
       <Label className="text-xs text-muted-foreground">{label}</Label>
+      {help && <p className="text-[11px] text-muted-foreground leading-snug">{help}</p>}
       {entries.length === 0 && (
-        <p className="text-xs text-muted-foreground italic">No entries added.</p>
+        <p className="text-xs text-muted-foreground italic">No entries yet — click “Add row” to create one.</p>
       )}
       {entries.map((entry, idx) => (
         <div key={idx} className="flex flex-wrap items-end gap-2 rounded border border-input p-2">
@@ -936,21 +959,125 @@ function RepeatableGroup({
                   const v = e.target.value;
                   updateEntry(idx, col.key, col.type === 'number' ? (v === '' ? null : Number(v)) : v);
                 }}
+                placeholder={col.type === 'number' ? '0' : `e.g. ${col.label}`}
                 className="h-7 w-28 text-xs"
               />
             </div>
           ))}
-          <Button type="button" variant="ghost" size="icon" className="h-7 w-7 shrink-0" onClick={() => removeEntry(idx)}>
+          <Button type="button" variant="ghost" size="icon" className="h-7 w-7 shrink-0" onClick={() => removeEntry(idx)} aria-label={`Remove row ${idx + 1}`}>
             <X className="h-3 w-3" />
           </Button>
         </div>
       ))}
       <Button type="button" variant="outline" size="sm" className="text-xs" onClick={addEntry}>
-        + Add Entry
+        + Add row
       </Button>
     </div>
   );
+});
+
+function newId(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return `c${Date.now()}${Math.random().toString(36).slice(2, 8)}`;
 }
+
+const CustomFieldsEditor = memo(function CustomFieldsEditor({
+  fields,
+  onChange,
+  title = 'Your custom fields',
+}: {
+  fields: CustomFieldValue[];
+  onChange: (fields: CustomFieldValue[]) => void;
+  title?: string;
+}) {
+  const addField = () => {
+    onChange([
+      ...fields,
+      { id: newId(), label: 'Custom field', type: 'text', value: null },
+    ]);
+  };
+  const updateField = (index: number, patch: Partial<CustomFieldValue>) => {
+    onChange(fields.map((f, i) => (i === index ? { ...f, ...patch } : f)));
+  };
+  const removeField = (index: number) => {
+    onChange(fields.filter((_, i) => i !== index));
+  };
+
+  return (
+    <section className="mt-8 border-t border-border pt-6" aria-label="Custom fields">
+      <div className="mb-3 flex items-center justify-between gap-2">
+        <div>
+          <h3 className="text-sm font-semibold">{title}</h3>
+          <p className="text-[11px] text-muted-foreground">Add extra inputs for this section — they save with the project.</p>
+        </div>
+        <Button type="button" variant="outline" size="sm" className="text-xs" onClick={addField}>
+          + Add field
+        </Button>
+      </div>
+      {fields.length === 0 && (
+        <p className="text-xs text-muted-foreground italic">No custom fields yet.</p>
+      )}
+      <div className="space-y-3">
+        {fields.map((field, index) => (
+          <div key={field.id} className="flex flex-wrap items-end gap-2 rounded border border-dashed border-input p-3">
+            <div className="space-y-1 min-w-40 flex-1">
+              <Label className="text-[10px] text-muted-foreground">Field name</Label>
+              <Input
+                value={field.label}
+                onChange={(e) => updateField(index, { label: e.target.value })}
+                className="h-8 text-sm"
+                placeholder="e.g. Chilled water temp"
+              />
+            </div>
+            <div className="space-y-1">
+              <Label className="text-[10px] text-muted-foreground">Type</Label>
+              <select
+                value={field.type}
+                onChange={(e) => updateField(index, { type: e.target.value as CustomFieldValue['type'] })}
+                className="h-8 rounded-lg border border-input bg-transparent px-2 text-sm"
+              >
+                <option value="text">Text</option>
+                <option value="number">Number</option>
+              </select>
+            </div>
+            <div className="space-y-1 min-w-40 flex-1">
+              <Label className="text-[10px] text-muted-foreground">Value</Label>
+              {field.type === 'number' ? (
+                <Input
+                  type="number"
+                  value={field.value == null ? '' : String(field.value)}
+                  onChange={(e) => updateField(index, { value: e.target.value === '' ? null : Number(e.target.value) })}
+                  className="h-8 text-sm"
+                  placeholder="0"
+                />
+              ) : (
+                <Input
+                  type="text"
+                  value={field.value == null ? '' : String(field.value)}
+                  onChange={(e) => updateField(index, { value: e.target.value })}
+                  className="h-8 text-sm"
+                  placeholder="Enter value"
+                />
+              )}
+            </div>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8 shrink-0"
+              onClick={() => removeField(index)}
+              aria-label={`Remove ${field.label}`}
+            >
+              <X className="h-4 w-4" />
+            </Button>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+});
 
 function CreateProjectForm() {
   const router = useRouter();
@@ -1476,6 +1603,7 @@ function CreateProjectForm() {
           options={meta.options ?? []}
           placeholder="Select..."
           error={errorMessage}
+          help={meta.help}
         />
       );
     }
@@ -1489,6 +1617,7 @@ function CreateProjectForm() {
           onChange={(value) => update(field, value)}
           placeholder={meta.placeholder}
           error={errorMessage}
+          help={meta.help}
         />
       );
     }
@@ -1548,6 +1677,7 @@ function CreateProjectForm() {
         max={meta.max}
         decimals={meta.decimals}
         error={errorMessage}
+        help={meta.help}
       />
     );
   };
@@ -1591,6 +1721,8 @@ function CreateProjectForm() {
       ...group.fields,
       ...(group.subGroups?.flatMap((subGroup) => [...subGroup.fields]) ?? []),
     ];
+    const customFieldsMap = (form[CUSTOM_FIELDS_KEY] as Record<string, CustomFieldValue[]> | undefined) ?? {};
+    const groupCustomFields = customFieldsMap[group.key] ?? [];
     return (
       <>
         {areaFields}
@@ -1606,16 +1738,67 @@ function CreateProjectForm() {
           </section>
         ))}
         {renderCalculatedFields(allFields, computedMap)}
+        <CustomFieldsEditor
+          fields={groupCustomFields}
+          onChange={(nextFields) => {
+            const current = (form[CUSTOM_FIELDS_KEY] as Record<string, CustomFieldValue[]> | undefined) ?? {};
+            update(CUSTOM_FIELDS_KEY, { ...current, [group.key]: nextFields });
+          }}
+        />
       </>
     );
   };
+  // Build computed fields map for quick lookup
+  const computedMap = useMemo(
+    () => new Map(computedFields.map((c) => [c.field, c])),
+    [computedFields],
+  );
+
+  const customSections = Array.isArray(form[CUSTOM_SECTIONS_KEY])
+    ? (form[CUSTOM_SECTIONS_KEY] as CustomSectionData[])
+    : [];
+
+  const formSteps: FormStep[] = useMemo(() => {
+    const sections = Array.isArray(form[CUSTOM_SECTIONS_KEY])
+      ? (form[CUSTOM_SECTIONS_KEY] as CustomSectionData[])
+      : [];
+    return [
+      FORM_STEPS[0],
+      ...FORM_STEPS.slice(1, -1),
+      ...sections.map((section): FormStep => ({
+        key: `custom:${section.id}`,
+        title: section.title || 'Custom section',
+        customSection: section,
+      })),
+      FORM_STEPS[FORM_STEPS.length - 1],
+    ];
+  }, [form]);
+
+  const correctionMap = useMemo(() => {
+    const map = new Map<string, { field: string; messages: string[] }>();
+    const addCorrection = (fieldName: string, message: string) => {
+      const field = normalizeProjectFormErrorField(fieldName);
+      const existing = map.get(field);
+      if (existing) {
+        if (!existing.messages.includes(message)) existing.messages.push(message);
+        return;
+      }
+      map.set(field, { field, messages: [message] });
+    };
+
+    for (const [field, message] of Object.entries(projectFieldErrors)) {
+      addCorrection(field, message);
+    }
+    for (const entry of validationErrors) {
+      addCorrection(entry.field, entry.error_message);
+    }
+    return map;
+  }, [projectFieldErrors, validationErrors]);
+
   if (loadingProject) {
     return <PageSkeleton title="Loading project form" rows={10} />;
   }
 
-
-  // Build computed fields map for quick lookup
-  const computedMap = new Map(computedFields.map((c) => [c.field, c]));
   const identityLocked = entryMode === 'existing' && Boolean(selectedSourceId);
   const availableStageOptions = entryMode === 'existing' && sourceProjectId
     ? PROJECT_STAGES.filter((stage) => {
@@ -1628,28 +1811,11 @@ function CreateProjectForm() {
       })
     : PROJECT_STAGES;
 
-  const correctionMap = new Map<string, { field: string; messages: string[] }>();
-  const addCorrection = (fieldName: string, message: string) => {
-    const field = normalizeProjectFormErrorField(fieldName);
-    const existing = correctionMap.get(field);
-    if (existing) {
-      if (!existing.messages.includes(message)) existing.messages.push(message);
-      return;
-    }
-    correctionMap.set(field, { field, messages: [message] });
-  };
-
-  for (const [field, message] of Object.entries(projectFieldErrors)) {
-    addCorrection(field, message);
-  }
-  for (const entry of validationErrors) {
-    addCorrection(entry.field, entry.error_message);
-  }
   const correctionErrors = Array.from(correctionMap.values());
 
-  const activeStep = FORM_STEPS[currentStep] ?? FORM_STEPS[0];
+  const activeStep = formSteps[currentStep] ?? formSteps[0];
   const activeGroup = activeStep.group;
-  const progress = Math.round(((currentStep + 1) / FORM_STEPS.length) * 100);
+  const progress = Math.round(((currentStep + 1) / formSteps.length) * 100);
   const areaInputs = (
     <div className="mb-5 grid grid-cols-1 gap-5 sm:grid-cols-2">
       <NumField
@@ -1767,8 +1933,34 @@ function CreateProjectForm() {
   };
 
   const goToStep = (index: number) => {
-    setCurrentStep(Math.max(0, Math.min(index, FORM_STEPS.length - 1)));
+    setCurrentStep(Math.max(0, Math.min(index, formSteps.length - 1)));
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const addCustomSection = () => {
+    const nextIndex = formSteps.length - 1;
+    const id = newId();
+    const sections = [...customSections, {
+      id,
+      title: `Custom section ${customSections.length + 1}`,
+      fields: [],
+    }];
+    update(CUSTOM_SECTIONS_KEY, sections);
+    setCurrentStep(nextIndex);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const updateCustomSection = (sectionId: string, patch: Partial<CustomSectionData>) => {
+    const sections = customSections.map((s) => (s.id === sectionId ? { ...s, ...patch } : s));
+    update(CUSTOM_SECTIONS_KEY, sections);
+  };
+
+  const removeCustomSection = (sectionId: string) => {
+    const sections = customSections.filter((s) => s.id !== sectionId);
+    update(CUSTOM_SECTIONS_KEY, sections);
+    if (currentStep >= formSteps.length - 1) {
+      setCurrentStep(Math.max(0, formSteps.length - 2));
+    }
   };
 
   return (
@@ -1938,7 +2130,7 @@ function CreateProjectForm() {
               </div>
             </div>
             <nav aria-label="Project form sections" className="grid grid-cols-2 gap-1 sm:grid-cols-3 lg:grid-cols-1">
-              {FORM_STEPS.map((step, index) => (
+              {formSteps.map((step, index) => (
                 <button
                   key={step.key}
                   type="button"
@@ -1950,17 +2142,50 @@ function CreateProjectForm() {
                       : 'border-transparent text-muted-foreground hover:bg-muted/60 hover:text-foreground')}
                 >
                   <span className="w-5 text-xs tabular-nums">{String(index + 1).padStart(2, '0')}</span>
-                  <span>{step.title}</span>
+                  <span className="min-w-0 flex-1 truncate">{step.title}</span>
+                  {step.customSection && (
+                    <span className="shrink-0 text-muted-foreground" aria-hidden>★</span>
+                  )}
                 </button>
               ))}
+              <button
+                type="button"
+                onClick={addCustomSection}
+                className="flex min-h-10 items-center gap-2 border-l-2 border-transparent px-3 py-2 text-left text-xs text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground"
+              >
+                <span aria-hidden>+</span>
+                <span>Add section</span>
+              </button>
             </nav>
           </aside>
 
           <main className="min-w-0">
             <Card className="rounded-md">
               <CardHeader className="border-b border-border">
-                <p className="text-xs font-medium text-primary">Step {currentStep + 1} of {FORM_STEPS.length}</p>
+                <p className="text-xs font-medium text-primary">Step {currentStep + 1} of {formSteps.length}</p>
                 <CardTitle className="text-lg">{activeStep.title}</CardTitle>
+                {activeStep.customSection && (
+                  <div className="mt-2 flex flex-wrap items-end gap-2">
+                    <div className="space-y-1 min-w-52 flex-1">
+                      <Label className="text-[10px] text-muted-foreground">Section name (editable)</Label>
+                      <Input
+                        value={activeStep.customSection.title}
+                        onChange={(e) => updateCustomSection(activeStep.customSection!.id, { title: e.target.value })}
+                        className="h-8 text-sm"
+                        placeholder="Name this section"
+                      />
+                    </div>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="text-xs text-destructive"
+                      onClick={() => removeCustomSection(activeStep.customSection!.id)}
+                    >
+                      Remove section
+                    </Button>
+                  </div>
+                )}
               </CardHeader>
               <CardContent className="pt-6">
                 {activeStep.key === 'identity' && (
@@ -2029,6 +2254,14 @@ function CreateProjectForm() {
                   activeGroup,
                   computedMap,
                   activeGroup.key === 'area-building' ? areaInputs : null,
+                )}
+
+                {activeStep.customSection && (
+                  <CustomFieldsEditor
+                    title="Fields in this section"
+                    fields={activeStep.customSection.fields}
+                    onChange={(nextFields) => updateCustomSection(activeStep.customSection!.id, { fields: nextFields })}
+                  />
                 )}
 
                 {activeStep.key === 'total' && (
@@ -2218,7 +2451,7 @@ function CreateProjectForm() {
                   <Save className="h-4 w-4" />
                   {submitting ? 'Saving...' : 'Save draft'}
                 </Button>
-                {currentStep < FORM_STEPS.length - 1 ? (
+                {currentStep < formSteps.length - 1 ? (
                   <Button type="button" onClick={() => goToStep(currentStep + 1)}>
                     Continue
                     <ChevronRight className="h-4 w-4" />

@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useContext, useState, ReactNode } from 'react';
+import { createContext, useContext, useState, useCallback, useMemo, ReactNode } from 'react';
 import { getCurrentUser } from '@/lib/api';
 import type { Role, User } from '@/types';
 
@@ -23,27 +23,27 @@ const AuthContext = createContext<AuthContextValue>({
 export function AuthProvider({ children, initialUser }: { children: ReactNode; initialUser: User }) {
   const [user, setUser] = useState<User | null>(initialUser);
 
-  const signOut = async () => {
+  const signOut = useCallback(async () => {
     await fetch('/api/auth/session', { method: 'DELETE' });
     setUser(null);
     window.location.assign('/login');
-  };
+  }, []);
 
-  const refreshProfile = async () => {
+  const refreshProfile = useCallback(async () => {
     const userData = await getCurrentUser();
     if (userData) setUser(userData);
-  };
+  }, []);
+
+  const value = useMemo(() => ({
+    user,
+    role: user?.role ?? null,
+    loading: false,
+    signOut,
+    refreshProfile,
+  }), [user, signOut, refreshProfile]);
 
   return (
-    <AuthContext.Provider
-      value={{
-        user,
-        role: user?.role ?? null,
-        loading: false,
-        signOut,
-        refreshProfile,
-      }}
-    >
+    <AuthContext.Provider value={value}>
       {children}
     </AuthContext.Provider>
   );

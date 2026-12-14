@@ -15,7 +15,24 @@ export interface ProjectInputFieldMeta {
   decimals?: number;
   min?: number;
   max?: number;
+  help?: string;
 }
+
+export interface CustomFieldValue {
+  id: string;
+  label: string;
+  type: 'text' | 'number';
+  value: string | number | null;
+}
+
+export interface CustomSectionData {
+  id: string;
+  title: string;
+  fields: CustomFieldValue[];
+}
+
+export const CUSTOM_FIELDS_KEY = 'custom_fields';
+export const CUSTOM_SECTIONS_KEY = 'custom_sections';
 
 export interface ComputedFieldDef {
   field: ProjectInputField;
@@ -105,35 +122,35 @@ export const COST_FIELDS: readonly ProjectInputField[] = [
 // ============================================================================
 
 const EXISTING_FIELD_META: Record<string, ProjectInputFieldMeta> = {
-  plant_room_area: { label: 'Plant Room Area', unit: 'sq. ft', kind: 'number', min: 0 },
-  leasable_plant_room_area: { label: 'Leasable Plant Room Area', unit: 'sq. ft', kind: 'number', min: 0 },
-  shaft_area: { label: 'Shaft Area', unit: 'sq. ft', kind: 'number', min: 0 },
-  office_area: { label: 'Office Area', unit: 'sq. ft', kind: 'number', min: 0 },
-  fb_area: { label: 'F&B Area', unit: 'sq. ft', kind: 'number', min: 0 },
+  plant_room_area: { label: 'Plant Room Area', unit: 'sq. ft', kind: 'number', min: 0, help: 'Dedicated MEP plant room floor area. Used for Plant Room % of BUA.' },
+  leasable_plant_room_area: { label: 'Leasable Plant Room Area', unit: 'sq. ft', kind: 'number', min: 0, help: 'Plant room area counted as leasable. Drives Leasable Plant Room % KPI.' },
+  shaft_area: { label: 'Shaft Area', unit: 'sq. ft', kind: 'number', min: 0, help: 'Total vertical shaft area (lifts, MEP, stair). Used for Shaft Area % KPI.' },
+  office_area: { label: 'Office Area', unit: 'sq. ft', kind: 'number', min: 0, help: 'Net office area used with occupancy density to estimate headcount.' },
+  fb_area: { label: 'F&B Area', unit: 'sq. ft', kind: 'number', min: 0, help: 'Food & beverage area used with occupancy density to estimate headcount.' },
   gross_area: { label: 'Gross Area', unit: 'sq. ft', kind: 'number', min: 0 },
-  occupancy_density_office: { label: 'Occupancy Density (Office)', unit: 'sq. ft/person', kind: 'number', min: 0 },
-  occupancy_density_fb: { label: 'Occupancy Density (F&B)', unit: 'sq. ft/person', kind: 'number', min: 0 },
-  total_tr: { label: 'Total TR', unit: 'TR', kind: 'number', min: 0 },
-  total_airflow_cfm: { label: 'Total Airflow', unit: 'CFM', kind: 'number', min: 0 },
-  hvac_strategy: { label: 'HVAC Strategy', kind: 'select', options: HVAC_STRATEGY_OPTIONS },
-  transformer_capacity_kva: { label: 'Transformer Capacity', unit: 'kVA', kind: 'number', min: 0 },
-  tenant_power_kva: { label: 'Tenant Power', unit: 'kVA', kind: 'number', min: 0 },
-  common_area_power_kva: { label: 'Common Area Power', unit: 'kVA', kind: 'number', min: 0 },
-  lighting_load_w: { label: 'Lighting Load', unit: 'W/sq. ft', kind: 'number', min: 0, decimals: 2, placeholder: 'e.g. 0.6 - 0.8' },
-  dg_capacity_kva: { label: 'DG Capacity', unit: 'kVA', kind: 'number', min: 0 },
-  dg_loading_factor: { label: 'DG Loading Factor', unit: '0-1', kind: 'number', min: 0, decimals: 2 },
-  annual_energy_kwh: { label: 'Annual Energy Consumption', unit: 'kWh', kind: 'number', min: 0, placeholder: 'Used for KW/TR and EPI KPI calculations' },
-  hvac_cost: { label: 'HVAC Cost', unit: '₹/Sq. ft (BUA)', kind: 'number', min: 0, decimals: 2, placeholder: 'e.g. 275.50' },
-  electrical_cost: { label: 'Electrical Cost', unit: '₹/Sq. ft (BUA)', kind: 'number', min: 0, decimals: 2, placeholder: 'e.g. 260.00' },
-  dg_cost: { label: 'DG Cost', unit: '₹/Sq. ft (BUA)', kind: 'number', min: 0, decimals: 2, placeholder: 'e.g. 45.25' },
-  fire_fighting_cost: { label: 'Fire Protection Cost', unit: '₹/Sq. ft (BUA)', kind: 'number', min: 0, decimals: 2, placeholder: 'e.g. 32.00' },
-  stp_cost: { label: 'STP Cost', unit: '₹/Sq. ft (BUA)', kind: 'number', min: 0, decimals: 2, placeholder: 'e.g. 80.00' },
-  phe_cost: { label: 'PHE Cost', unit: '₹/Sq. ft (BUA)', kind: 'number', min: 0, decimals: 2, placeholder: 'e.g. 55.00' },
-  bms_cost: { label: 'BMS Cost', unit: '₹/Sq. ft (BUA)', kind: 'number', min: 0, decimals: 2, placeholder: 'e.g. 30.00' },
-  fapa_cost: { label: 'FAPA Cost', unit: '₹/Sq. ft (BUA)', kind: 'number', min: 0, decimals: 2, placeholder: 'e.g. 35.00' },
-  cctv_cost: { label: 'CCTV Cost', unit: '₹/Sq. ft (BUA)', kind: 'number', min: 0, decimals: 2, placeholder: 'e.g. 35.00' },
-  total_mep_cost: { label: 'Total MEP Cost', unit: '₹/Sq. ft (BUA)', kind: 'number', min: 0, decimals: 2, placeholder: 'e.g. 812.75' },
-  operating_hours: { label: 'Operating Hours', unit: 'hrs/yr', kind: 'number', min: 0, placeholder: 'Default: 3,000 hrs/yr' },
+  occupancy_density_office: { label: 'Occupancy Density (Office)', unit: 'sq. ft/person', kind: 'number', min: 0, help: 'Area per person in office (e.g. 100 = one person per 100 sq. ft).' },
+  occupancy_density_fb: { label: 'Occupancy Density (F&B)', unit: 'sq. ft/person', kind: 'number', min: 0, help: 'Area per person in F&B (typically denser than office, e.g. 20–30).' },
+  total_tr: { label: 'Total TR', unit: 'TR', kind: 'number', min: 0, help: 'Total cooling tonnage of the plant. Drives Cooling Load Density (sq. ft/TR).' },
+  total_airflow_cfm: { label: 'Total Airflow', unit: 'CFM', kind: 'number', min: 0, help: 'Sum of supply air volume. Used for CFM/sq. ft KPI.' },
+  hvac_strategy: { label: 'HVAC Strategy', kind: 'select', options: HVAC_STRATEGY_OPTIONS, help: 'Primary system type for the project (central plant, VRF, hybrid…).' },
+  transformer_capacity_kva: { label: 'Transformer Capacity', unit: 'kVA', kind: 'number', min: 0, help: 'Installed transformer capacity. Drives Transformer Density KPI.' },
+  tenant_power_kva: { label: 'Tenant Power', unit: 'kVA', kind: 'number', min: 0, help: 'Connected load allocated to tenancy.' },
+  common_area_power_kva: { label: 'Common Area Power', unit: 'kVA', kind: 'number', min: 0, help: 'Connected load for common/corridor/services areas.' },
+  lighting_load_w: { label: 'Lighting Load', unit: 'W/sq. ft', kind: 'number', min: 0, decimals: 2, placeholder: 'e.g. 0.6 - 0.8', help: 'Installed lighting power density (W per sq. ft).' },
+  dg_capacity_kva: { label: 'DG Capacity', unit: 'kVA', kind: 'number', min: 0, help: 'Diesel generator rated capacity for standby power.' },
+  dg_loading_factor: { label: 'DG Loading Factor', unit: '0-1', kind: 'number', min: 0, decimals: 2, help: 'Expected loading on the DG (0–1). 0.8 = running at 80% of rated load.' },
+  annual_energy_kwh: { label: 'Annual Energy Consumption', unit: 'kWh', kind: 'number', min: 0, placeholder: 'Used for KW/TR and EPI KPI calculations', help: 'Estimated yearly energy use. Feeds KW/TR and EPI benchmarks.' },
+  hvac_cost: { label: 'HVAC Cost', unit: '₹/Sq. ft (BUA)', kind: 'number', min: 0, decimals: 2, placeholder: 'e.g. 275.50', help: 'MEP HVAC package cost per sq. ft of built-up area.' },
+  electrical_cost: { label: 'Electrical Cost', unit: '₹/Sq. ft (BUA)', kind: 'number', min: 0, decimals: 2, placeholder: 'e.g. 260.00', help: 'Electrical package cost per sq. ft of built-up area.' },
+  dg_cost: { label: 'DG Cost', unit: '₹/Sq. ft (BUA)', kind: 'number', min: 0, decimals: 2, placeholder: 'e.g. 45.25', help: 'Diesel generator package cost per sq. ft of built-up area.' },
+  fire_fighting_cost: { label: 'Fire Protection Cost', unit: '₹/Sq. ft (BUA)', kind: 'number', min: 0, decimals: 2, placeholder: 'e.g. 32.00', help: 'Fire-fighting / suppression package cost per sq. ft BUA.' },
+  stp_cost: { label: 'STP Cost', unit: '₹/Sq. ft (BUA)', kind: 'number', min: 0, decimals: 2, placeholder: 'e.g. 80.00', help: 'Sewage treatment plant package cost per sq. ft BUA.' },
+  phe_cost: { label: 'PHE Cost', unit: '₹/Sq. ft (BUA)', kind: 'number', min: 0, decimals: 2, placeholder: 'e.g. 55.00', help: 'Public health / plumbing package cost per sq. ft BUA.' },
+  bms_cost: { label: 'BMS Cost', unit: '₹/Sq. ft (BUA)', kind: 'number', min: 0, decimals: 2, placeholder: 'e.g. 30.00', help: 'Building management system package cost per sq. ft BUA.' },
+  fapa_cost: { label: 'FAPA Cost', unit: '₹/Sq. ft (BUA)', kind: 'number', min: 0, decimals: 2, placeholder: 'e.g. 35.00', help: 'Fire alarm & public address package cost per sq. ft BUA.' },
+  cctv_cost: { label: 'CCTV Cost', unit: '₹/Sq. ft (BUA)', kind: 'number', min: 0, decimals: 2, placeholder: 'e.g. 35.00', help: 'Surveillance / CCTV package cost per sq. ft BUA.' },
+  total_mep_cost: { label: 'Total MEP Cost', unit: '₹/Sq. ft (BUA)', kind: 'number', min: 0, decimals: 2, placeholder: 'e.g. 812.75', help: 'All-in MEP rate. Should match the sum of package costs above.' },
+  operating_hours: { label: 'Operating Hours', unit: 'hrs/yr', kind: 'number', min: 0, placeholder: 'Default: 3,000 hrs/yr', help: 'Annual plant operating hours used in energy KPIs. Default 3,000.' },
 };
 
 // ============================================================================
@@ -1058,6 +1075,18 @@ export function collectExtendedFields(
       result[key] = flatForm[key];
     }
   }
+
+  const customFields = flatForm[CUSTOM_FIELDS_KEY];
+  if (customFields && typeof customFields === 'object' && !Array.isArray(customFields)
+    && Object.keys(customFields as Record<string, unknown>).length > 0) {
+    result[CUSTOM_FIELDS_KEY] = customFields;
+  }
+
+  const customSections = flatForm[CUSTOM_SECTIONS_KEY];
+  if (Array.isArray(customSections) && customSections.length > 0) {
+    result[CUSTOM_SECTIONS_KEY] = customSections;
+  }
+
   return result;
 }
 
@@ -1088,6 +1117,27 @@ export function buildExtendedFieldsSchema(): z.ZodObject<Record<string, z.ZodOpt
       shape[key] = z.string().nullable().optional();
     }
   }
+
+  const customFieldValueSchema = z.object({
+    id: z.string().min(1),
+    label: z.string().min(1).max(200),
+    type: z.enum(['text', 'number']),
+    value: z.union([z.string(), z.number(), z.null()]),
+  });
+
+  shape[CUSTOM_FIELDS_KEY] = z
+    .record(z.string(), z.array(customFieldValueSchema))
+    .nullable()
+    .optional();
+
+  shape[CUSTOM_SECTIONS_KEY] = z
+    .array(z.object({
+      id: z.string().min(1),
+      title: z.string().min(1).max(200),
+      fields: z.array(customFieldValueSchema),
+    }))
+    .nullable()
+    .optional();
 
   return z.object(shape) as z.ZodObject<Record<string, z.ZodOptional<z.ZodNullable<z.ZodTypeAny>>>>;
 }

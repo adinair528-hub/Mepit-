@@ -118,6 +118,7 @@ function KpiLibraryContent() {
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-1.5">
                 <Label className="text-xs">KPI Code</Label>
+                <p className="text-[11px] text-muted-foreground">Unique ID in UPPER_SNAKE_CASE (letters, numbers, underscores). Used by the formula engine.</p>
                 <Input
                   value={form.kpi_code}
                   onChange={(e) => setForm((p) => ({ ...p, kpi_code: e.target.value }))}
@@ -127,6 +128,7 @@ function KpiLibraryContent() {
               </div>
               <div className="space-y-1.5">
                 <Label className="text-xs">Display Name</Label>
+                <p className="text-[11px] text-muted-foreground">Human-readable name shown on dashboards and reports.</p>
                 <Input
                   value={form.kpi_name}
                   onChange={(e) => setForm((p) => ({ ...p, kpi_name: e.target.value }))}
@@ -136,6 +138,7 @@ function KpiLibraryContent() {
               </div>
               <div className="space-y-1.5">
                 <Label className="text-xs">Category</Label>
+                <p className="text-[11px] text-muted-foreground">Groups the KPI on the KPI Engine page.</p>
                 <select
                   value={form.category}
                   onChange={(e) => setForm((p) => ({ ...p, category: e.target.value as KpiCategory }))}
@@ -148,6 +151,7 @@ function KpiLibraryContent() {
               </div>
               <div className="space-y-1.5">
                 <Label className="text-xs">Unit</Label>
+                <p className="text-[11px] text-muted-foreground">Unit shown with the result (e.g. Rs/sqft, %, CFM/sqft).</p>
                 <Input
                   value={form.unit}
                   onChange={(e) => setForm((p) => ({ ...p, unit: e.target.value }))}
@@ -159,6 +163,7 @@ function KpiLibraryContent() {
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-1.5">
                 <Label className="text-xs">Numerator Expression</Label>
+                <p className="text-[11px] text-muted-foreground">Top of the ratio — what you measure (e.g. HVAC Cost, Total Airflow).</p>
                 <Input
                   value={form.numerator_expression}
                   onChange={(e) => setForm((p) => ({ ...p, numerator_expression: e.target.value }))}
@@ -168,6 +173,7 @@ function KpiLibraryContent() {
               </div>
               <div className="space-y-1.5">
                 <Label className="text-xs">Denominator Expression</Label>
+                <p className="text-[11px] text-muted-foreground">Bottom of the ratio — what you divide by (e.g. BUA, Carpet Area).</p>
                 <Input
                   value={form.denominator_expression}
                   onChange={(e) => setForm((p) => ({ ...p, denominator_expression: e.target.value }))}
@@ -178,10 +184,11 @@ function KpiLibraryContent() {
             </div>
             <div className="space-y-1.5">
               <Label className="text-xs">Description</Label>
+              <p className="text-[11px] text-muted-foreground">Plain-English meaning of this KPI for engineers reviewing the number.</p>
               <Textarea
                 value={form.description}
                 onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))}
-                placeholder="Engineering interpretation"
+                placeholder="e.g. HVAC package cost per sq. ft of built-up area — lower is better."
                 className="text-sm"
                 rows={2}
               />

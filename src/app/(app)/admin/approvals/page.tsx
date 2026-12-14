@@ -3,7 +3,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { RoleGuard } from '@/components/layout/role-guard';
-import { getProjectsByStatus } from '@/lib/api';
+import { getProjectsByStatuses } from '@/lib/api';
 import { useReviewActions } from '@/lib/use-review-actions';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -76,17 +76,12 @@ function ApprovalsContent() {
   const fetchData = useCallback(() => {
     setLoading(true);
     setListError(null);
-    Promise.all([
-      getProjectsByStatus('submitted'),
-      getProjectsByStatus('under_review'),
-      getProjectsByStatus('approved'),
-      getProjectsByStatus('rejected'),
-    ])
-      .then(([sub, rev, app, rej]) => {
-        setSubmitted(sub);
-        setUnderReview(rev);
-        setApproved(app);
-        setRejected(rej);
+    getProjectsByStatuses(['submitted', 'under_review', 'approved', 'rejected'])
+      .then((projects) => {
+        setSubmitted(projects.filter((p) => p.status === 'submitted'));
+        setUnderReview(projects.filter((p) => p.status === 'under_review'));
+        setApproved(projects.filter((p) => p.status === 'approved'));
+        setRejected(projects.filter((p) => p.status === 'rejected'));
       })
       .catch(() => setListError('Failed to load projects'))
       .finally(() => setLoading(false));
