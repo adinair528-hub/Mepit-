@@ -7,7 +7,12 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --test --test-isolation=none tests/*.test.mjs"
+    "test": "node --test --test-isolation=none tests/*.test.mjs",
+    "ui:check": "21st check",
+    "ui:fix": "21st check --fix",
+    "ui:find": "21st find",
+    "ui:context": "21st init --design-context --refresh",
+    "ui:context:check": "21st init --design-context --check"
   },
   "dependencies": {
     "@base-ui/react": "^1.6.0",
@@ -26,6 +31,7 @@
     "zod": "^4.4.3"
   },
   "devDependencies": {
+    "@21st-dev/cli": "^1.19.0",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
     "@types/react": "^19",
