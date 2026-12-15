@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
-import { getProjectDetailBundle, getProjects, getProjectInputs, getKpiFormulas, upsertProjectInputs, calculateAndStoreKpiOutputs, deleteProjectKpiOutputs, previewKpiOutputs } from '@/lib/api';
+import { getProjectDetailBundle, getProjects, getProjectInputs, getProjectInputsBatch, getKpiFormulas, upsertProjectInputs, calculateAndStoreKpiOutputs, deleteProjectKpiOutputs, previewKpiOutputs } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
 import { useReviewActions } from '@/lib/use-review-actions';
 import { Button } from '@/components/ui/button';
@@ -368,8 +368,12 @@ export default function ProjectDetailPage() {
   const loadData = useCallback(() => {
     if (!id) return;
     setLoading(true);
+    // Kick off independent requests together so preview and stage data load in parallel with the bundle.
+    const previewPromise = previewKpiOutputs(id).catch(() => null);
+    const allProjectsPromise = getProjects().catch(() => null);
+
     getProjectDetailBundle(id)
-      .then(async ({ project: p, inputs: i, outputs: o, validationRules: rules }) => {
+      .then(({ project: p, inputs: i, outputs: o, validationRules: rules }) => {
         setProject(p);
         setInputs(i);
         setOutputs(o);
@@ -395,28 +399,29 @@ export default function ProjectDetailPage() {
 
         // Always preview from current inputs so older approved records reflect current formulas/display logic.
         if (p && i) {
-          previewKpiOutputs(id).then((preview) => {
-            setPreviewOutputs(preview);
-          }).catch(() => {});
+          previewPromise.then((preview) => {
+            if (preview) setPreviewOutputs(preview);
+          });
         }
 
         if (p) {
           const rootProjectId = p.source_project_id ?? p.id;
-          getProjects()
+          allProjectsPromise
             .then(async (allProjects) => {
+              if (!allProjects) throw new Error('Unable to load projects');
               const siblingProjects = allProjects
                 .filter((candidate) => (candidate.source_project_id ?? candidate.id) === rootProjectId)
                 .sort((a, b) => getStageOrder(a) - getStageOrder(b) || a.created_at.localeCompare(b.created_at));
-              const snapshots = await Promise.all(
-                siblingProjects.map(async (candidate) => {
-                  const stageInputs = candidate.id === id ? i : await getProjectInputs(candidate.id);
-                  return {
-                    project: candidate,
-                    inputs: stageInputs,
-                    flatInputs: buildDisplayInputs(candidate, stageInputs),
-                  };
-                }),
-              );
+              const otherIds = siblingProjects.filter((candidate) => candidate.id !== id).map((candidate) => candidate.id);
+              const batchInputs = await getProjectInputsBatch(otherIds).catch(() => new Map());
+              const snapshots = siblingProjects.map((candidate) => {
+                const stageInputs = candidate.id === id ? i : (batchInputs.get(candidate.id) ?? null);
+                return {
+                  project: candidate,
+                  inputs: stageInputs,
+                  flatInputs: buildDisplayInputs(candidate, stageInputs),
+                };
+              });
               setStageSnapshots(snapshots);
             })
             .catch(() => {

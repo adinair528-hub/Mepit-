@@ -6,7 +6,7 @@
  */
 
 import { z } from 'zod';
-import { extendedFieldsSchema } from '@/lib/project-input-config';
+import { extendedFieldsSchema } from '@/lib/project-input-schema';
 
 export { authCredentialsSchema, signupCredentialsSchema } from '@/lib/auth-validation';
 export { createProjectSchema, updateProjectSchema, type CreateProjectInput } from '@/lib/project-validation';

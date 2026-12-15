@@ -1,5 +1,4 @@
 import type { ProjectInputs, ExtendedFieldKey } from '@/types';
-import { z } from 'zod';
 
 // Existing column fields + extended field keys
 export type ProjectInputField = Exclude<keyof ProjectInputs, 'id' | 'project_id' | 'extended_fields'> | ExtendedFieldKey;
@@ -157,7 +156,7 @@ const EXISTING_FIELD_META: Record<string, ProjectInputFieldMeta> = {
 // FIELD METADATA — EXTENDED FIELDS (new fields stored in JSONB)
 // ============================================================================
 
-const EXTENDED_FIELD_META: Record<ExtendedFieldKey, ProjectInputFieldMeta> = {
+export const EXTENDED_FIELD_META: Record<ExtendedFieldKey, ProjectInputFieldMeta> = {
   // Architectural Parameters
   bua_substructure: { label: 'Total Built Up Area – Substructure', unit: 'sq. ft', kind: 'number', min: 0 },
   bua_superstructure: { label: 'Total Built Up Area – Superstructure', unit: 'sq. ft', kind: 'number', min: 0 },
@@ -1024,7 +1023,7 @@ export function isExtendedField(field: ProjectInputField): field is ExtendedFiel
   return field in EXTENDED_FIELD_META && !DUPLICATE_EXTENDED_FIELD_KEYS.has(field as string);
 }
 
-const DUPLICATE_EXTENDED_FIELD_KEYS = new Set<string>([
+export const DUPLICATE_EXTENDED_FIELD_KEYS = new Set<string>([
   'annual_energy_kwh',
   'operating_hours',
 ]);
@@ -1090,58 +1089,6 @@ export function collectExtendedFields(
   return result;
 }
 
-// Build a Zod schema for extended_fields from EXTENDED_FIELD_META.
-// Computed fields are allowed so users can override calculated results when needed.
-export function buildExtendedFieldsSchema(): z.ZodObject<Record<string, z.ZodOptional<z.ZodNullable<z.ZodTypeAny>>>> {
-  const shape: Record<string, z.ZodOptional<z.ZodNullable<z.ZodTypeAny>>> = {};
-
-  for (const [key, meta] of Object.entries(EXTENDED_FIELD_META) as [string, ProjectInputFieldMeta][]) {
-    if (DUPLICATE_EXTENDED_FIELD_KEYS.has(key)) continue;
-    if (meta.kind === 'number') {
-      let numSchema = z.number();
-      if (meta.min != null) numSchema = numSchema.min(meta.min);
-      if (meta.max != null) numSchema = numSchema.max(meta.max);
-      if (meta.decimals != null) {
-        const multiplier = Math.pow(10, meta.decimals);
-        numSchema = numSchema.refine(
-          (v) => Number.isInteger(v * multiplier),
-          `Must have at most ${meta.decimals} decimal place${meta.decimals === 1 ? '' : 's'}`,
-        );
-      }
-      shape[key] = numSchema.nullable().optional();
-    } else if (meta.kind === 'computed') {
-      shape[key] = z.number().nullable().optional();
-    } else if (meta.kind === 'select' && meta.options) {
-      shape[key] = z.enum(meta.options as unknown as [string, ...string[]]).nullable().optional();
-    } else {
-      shape[key] = z.string().nullable().optional();
-    }
-  }
-
-  const customFieldValueSchema = z.object({
-    id: z.string().min(1),
-    label: z.string().min(1).max(200),
-    type: z.enum(['text', 'number']),
-    value: z.union([z.string(), z.number(), z.null()]),
-  });
-
-  shape[CUSTOM_FIELDS_KEY] = z
-    .record(z.string(), z.array(customFieldValueSchema))
-    .nullable()
-    .optional();
-
-  shape[CUSTOM_SECTIONS_KEY] = z
-    .array(z.object({
-      id: z.string().min(1),
-      title: z.string().min(1).max(200),
-      fields: z.array(customFieldValueSchema),
-    }))
-    .nullable()
-    .optional();
-
-  return z.object(shape) as z.ZodObject<Record<string, z.ZodOptional<z.ZodNullable<z.ZodTypeAny>>>>;
-}
-
 // Strip computed fields from extended_fields payload (silent removal)
 export function stripComputedFields(
   extendedFields: Record<string, unknown>,
@@ -1154,6 +1101,3 @@ export function stripComputedFields(
   }
   return result;
 }
-
-// Pre-built schema instance
-export const extendedFieldsSchema = buildExtendedFieldsSchema();

@@ -1,7 +1,22 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { getSupabaseAdmin } from '@/lib/supabase-server';
 import { requireSameOrigin } from '@/lib/request-security';
 import { buildContentSecurityPolicy } from '@/lib/content-security-policy';
+
+// Lightweight local expiry check. Full signature verification happens once in
+// the (app) layout / API route handlers via getAuthUser(), so middleware does
+// not need a network round-trip to Supabase on every request.
+function hasValidExpiry(token: string): boolean {
+  const payload = token.split('.')[1];
+  if (!payload) return false;
+  try {
+    const normalized = payload.replace(/-/g, '+').replace(/_/g, '/');
+    const padded = normalized.padEnd(Math.ceil(normalized.length / 4) * 4, '=');
+    const claims = JSON.parse(atob(padded)) as { exp?: unknown };
+    return typeof claims.exp !== 'number' || claims.exp * 1000 > Date.now();
+  } catch {
+    return false;
+  }
+}
 
 function createPageResponse(request: NextRequest): NextResponse {
   const nonce = crypto.randomUUID().replaceAll('-', '');
@@ -34,15 +49,7 @@ export async function middleware(request: NextRequest) {
   const accessToken = request.cookies.get('__session')?.value;
   const hasRefreshToken = Boolean(request.cookies.get('__refresh')?.value);
 
-  if (!accessToken) {
-    if (isApiRoute || hasRefreshToken) return response;
-    const loginUrl = new URL('/login', request.url);
-    loginUrl.searchParams.set('redirect', pathname);
-    return NextResponse.redirect(loginUrl);
-  }
-
-  const { data, error } = await getSupabaseAdmin().auth.getClaims(accessToken);
-  if (error || !data?.claims.sub) {
+  if (!accessToken || !hasValidExpiry(accessToken)) {
     if (isApiRoute || hasRefreshToken) return response;
     const loginUrl = new URL('/login', request.url);
     loginUrl.searchParams.set('redirect', pathname);
