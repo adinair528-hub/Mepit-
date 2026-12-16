@@ -1,10 +1,10 @@
 # MASTER STATE (working memory — update after every phase)
-Branch: finish/master-v1   Last commit: 805df21 (P7 commit pending)   Node: v24.14.1
+Branch: finish/master-v1   Last commit: 4ed74d4 (T-phase commit pending)   Node: v24.14.1
 
 ## Phase status
 - [x] P0 setup/baseline   - [x] P1 safety net   - [x] P2 migrations   - [x] P3 dead code
 - [x] P4 audit            - [x] P5 UI (21st)     - [x] P6 docs         - [x] P7 final
-- [ ] T  black-box matrix (appended user requirement: 100/100 before "done")
+- [x] T  black-box matrix (appended user requirement: 100/100 before "done") — 75/75
 
 ## Baseline vs 2.9: DIFFERENCES (all environmental or from the 6 commits after bcdd2b6)
 1. `npm test` PASSES here (43/43) both with and without `--test-isolation=none`.
@@ -55,8 +55,25 @@ Branch: finish/master-v1   Last commit: 805df21 (P7 commit pending)   Node: v24.
   even in the KpiCategory union (types/index.ts:17).
 - P7 final full gate (fresh run after 805df21): tsc=0, lint=0, test=43/43, build=0
   (all routes, ƒ Proxy (Middleware), Node 24.14.1). P0→P7 gates: every commit gated green.
+- T-phase: matrix (docs/BLACKBOX_MATRIX.md, 75 rows) run against `next start -p 3100`
+  (production build + real Supabase from .env.local). Run 1: 73/74 — H1 wrong (expected
+  429 on 6th login, real account policy blocks on 7th) + A4 documented but not implemented.
+  Fixes: H1 → 7 attempts asserting 401×6 + 429 + Retry-After; A4 added. Run 2: **75/75
+  (100%), runner exit 0** → docs/BLACKBOX_RESULTS.md. Gate green before commit
+  (tsc=0, lint=0, 43/43). Cleanup verified: K4 shows 0 BBTEST projects + 0 BBTEST formulas;
+  runner also re-cleans in a finally block (crash-safe).
 
 ## Decisions & assumptions (one line each, with reason)
+- T-phase: HTTP-level black-box only — no Docker (no local Supabase; runs hit the real
+  project from .env.local with BBTEST-prefixed rows + service-role cleanup) and no
+  browser-automation tool in session (GUI rendering not asserted; SSR status/HTML/CSP is).
+- T-phase: credentials passed via BB_EMAIL/BB_PASSWORD env vars — never committed; the
+  runner only prints statuses/booleans (leak rows assert `includes(key)===false`).
+- T-phase finding (verified, not a defect): login is guarded by the TABLE-backed
+  `authLimitPolicies` (account 6/15 min, IP 20/15 min; success clears both keys), not by
+  the in-memory 5/min `rateLimits.auth` preset — H1 row asserts 401×6 then 429 + Retry-After.
+- T-phase: EPI category NOT asserted against prod (migration 015 still pending — E7 checks
+  kpi_code presence only).
 - P6: Master prompt's Section 2 prose is NOT in this repo (grep *.md: no "Section 2", no
   "Master Finish", no "ARCHITECTURE"; CLAUDE.md = generic guidelines) → docs/ARCHITECTURE.md
   written from the verified codebase with file:line citations; recorded as a deviation
