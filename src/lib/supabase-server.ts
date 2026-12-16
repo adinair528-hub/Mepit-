@@ -33,7 +33,7 @@ export function getSupabaseAdmin(): SupabaseClient {
 
 /**
  * Server-side Supabase client that respects RLS using the user's JWT.
- * Pass the verified Firebase user's UID or email to scope queries.
+ * Pass the verified Supabase user's UID or email to scope queries.
  */
 export function getSupabaseForUser(userToken: string): SupabaseClient {
   if (!supabaseUrl) {

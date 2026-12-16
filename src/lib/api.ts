@@ -3,7 +3,7 @@
  *
  * Replaces direct Supabase queries from client components.
  * All data access now goes through authenticated server-side API routes
- * which verify Firebase tokens and use the service-role Supabase client.
+ * which verify Supabase session cookies and use the service-role Supabase client.
  *
  * IMPORTANT: Never import @/lib/supabase or @/lib/services in client components.
  * Always use this module instead.
