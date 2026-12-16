@@ -50,6 +50,7 @@ export function KpiEngineClient({
   const formulas = initialFormulas;
   const [results, setResults] = useState<RecommendationCard[] | null>(null);
   const [generating, setGenerating] = useState(false);
+  const [generateError, setGenerateError] = useState<string | null>(null);
 
   const [form, setForm] = useState<FormState>({
     typology: '',
@@ -70,6 +71,7 @@ export function KpiEngineClient({
 
     setGenerating(true);
     setResults(null);
+    setGenerateError(null);
 
     try {
       const result = await runLearningEngine(
@@ -114,6 +116,7 @@ export function KpiEngineClient({
       setResults(cards);
     } catch (err) {
       console.error('Recommendation engine error:', err);
+      setGenerateError('Unable to generate recommendations. Please try again.');
     } finally {
       setGenerating(false);
     }
@@ -319,6 +322,11 @@ export function KpiEngineClient({
               </Button>
             )}
           </div>
+          {generateError && (
+            <div role="alert" className="border-l-2 border-red-600 bg-red-50 px-4 py-3 text-sm text-red-800">
+              {generateError}
+            </div>
+          )}
         </CardContent>
       </Card>
 
