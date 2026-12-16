@@ -2,7 +2,7 @@
 Branch: finish/master-v1   Last commit: df382d4 (P0 commit pending)   Node: v24.14.1
 
 ## Phase status
-- [x] P0 setup/baseline   - [ ] P1 safety net   - [ ] P2 migrations   - [ ] P3 dead code
+- [x] P0 setup/baseline   - [x] P1 safety net   - [ ] P2 migrations   - [ ] P3 dead code
 - [ ] P4 audit            - [ ] P5 UI (21st)     - [ ] P6 docs         - [ ] P7 final
 - [ ] T  black-box matrix (appended user requirement: 100/100 before "done")
 
@@ -32,6 +32,9 @@ Branch: finish/master-v1   Last commit: df382d4 (P0 commit pending)   Node: v24.
 ## Gate log (phase → tsc / lint / test / build result)
 - P0 baseline: tsc=0, lint=0, test=43/43 pass, build=0 (Node 24.14.1, network OK)
 - tests without `--test-isolation` flag: 43/43 pass → flag is removable (P1)
+- P1: tsc=0, lint=0, test=43/43 (new script), build=0; ci.yml parses (js-yaml):
+  jobs lint,typecheck,test,build; build.needs=[lint,typecheck,test]; node-version 22 x4;
+  0 FIREBASE lines; test job = npm ci + npm test. Migration check intentionally NOT added (P2).
 
 ## Decisions & assumptions (one line each, with reason)
 - P0: proceeding on fork despite provenance delta — bcdd2b6 is an ancestor; user ordered continuation.
@@ -42,8 +45,11 @@ Branch: finish/master-v1   Last commit: df382d4 (P0 commit pending)   Node: v24.
 - P0: no Docker (`docker` not found) → no local Supabase stack; supabase CLI 2.114.0 present but
   unusable without Docker. Black-box tests (T) must target a running app against the configured
   Supabase, with BBTEST-marked rows and service-role cleanup of only those rows.
-- Assumption (P1): unflagged TS type stripping needs Node >= 22.18.0 → engines will be
+- Assumption (P1): unflagged TS type stripping needs Node >= 22.18.0 → engines set to
   ">=22.18.0" (slightly stricter than prompt's literal ">=22", follows its "decide honestly" rule).
+- P1: CI build env = SUPABASE_URL / SUPABASE_ANON_KEY / SUPABASE_SERVICE_ROLE_KEY + RATE_LIMIT_SECRET
+  placeholders (names from .env.example); NEXT_PUBLIC_SUPABASE_* dropped because only the dead
+  services.ts reads them (grep-verified: `@/lib/supabase` imported solely by services.ts).
 
 ## Needs a decision (client / user)
 - (FROZEN list from Section 6 — record observations only, see below)
