@@ -1,9 +1,9 @@
 # MASTER STATE (working memory — update after every phase)
-Branch: finish/master-v1   Last commit: f12aafd (P5 commit pending)   Node: v24.14.1
+Branch: finish/master-v1   Last commit: 76240e6 (P6 docs commit pending)   Node: v24.14.1
 
 ## Phase status
 - [x] P0 setup/baseline   - [x] P1 safety net   - [x] P2 migrations   - [x] P3 dead code
-- [x] P4 audit            - [x] P5 UI (21st)     - [ ] P6 docs         - [ ] P7 final
+- [x] P4 audit            - [x] P5 UI (21st)     - [x] P6 docs         - [ ] P7 final
 - [ ] T  black-box matrix (appended user requirement: 100/100 before "done")
 
 ## Baseline vs 2.9: DIFFERENCES (all environmental or from the 6 commits after bcdd2b6)
@@ -47,7 +47,20 @@ Branch: finish/master-v1   Last commit: f12aafd (P5 commit pending)   Node: v24.
   stage-comparison:97 text-[11px] and :110 uppercase remain; motion-transition-all at
   create-project:2158 is the pre-existing progress bar, line-shifted by the inserts).
 
+- P5 commit 76240e6: tsc=0, lint=0, test=43/43 (same run as above), build=0.
+- P6: tsc=0, lint=0, test=43/43 after README rewrite + docs/ARCHITECTURE.md (docs-only).
+  Claims verified while writing: next=16.2.9 / react=19.2.4 (package.json), 8 override()
+  sites (engineering.ts:70-126), cost KPIs direct passthrough (:102-177), EPI category fix
+  (015), TOTAL_MEP_RS_SQFT category 'Cost' (002:310) — old README's "Commercial" is not
+  even in the KpiCategory union (types/index.ts:17).
+
 ## Decisions & assumptions (one line each, with reason)
+- P6: Master prompt's Section 2 prose is NOT in this repo (grep *.md: no "Section 2", no
+  "Master Finish", no "ARCHITECTURE"; CLAUDE.md = generic guidelines) → docs/ARCHITECTURE.md
+  written from the verified codebase with file:line citations; recorded as a deviation
+  (verbatim transcription impossible).
+- P6: README KPI table corrections sourced to code — cost KPIs = direct stored ₹/sq.ft,
+  EPI category = Electrical (015), TOTAL_MEP_RS_SQFT category = Cost (002 seed).
 - P0: proceeding on fork despite provenance delta — bcdd2b6 is an ancestor; user ordered continuation.
 - P0: no `npm ci` re-run needed — node_modules already installed and gate green (recorded honestly).
 - P0 baseline: 21st = CLI only (`npx 21st` 1.19.0, devDep @21st-dev/cli, ui:* scripts). No 21st MCP
