@@ -61,6 +61,16 @@ jobs:
 
       - run: npm test
 
+  migrations:
+    name: Migrations
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Fails on purpose until 014-016 are applied and listed in .migrations-applied.
+      # See docs/MIGRATIONS_TO_APPLY.md.
+      - run: bash scripts/check-migrations-ci.sh
+
   build:
     name: Build
     runs-on: ubuntu-latest

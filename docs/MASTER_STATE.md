@@ -2,7 +2,7 @@
 Branch: finish/master-v1   Last commit: df382d4 (P0 commit pending)   Node: v24.14.1
 
 ## Phase status
-- [x] P0 setup/baseline   - [x] P1 safety net   - [ ] P2 migrations   - [ ] P3 dead code
+- [x] P0 setup/baseline   - [x] P1 safety net   - [x] P2 migrations   - [ ] P3 dead code
 - [ ] P4 audit            - [ ] P5 UI (21st)     - [ ] P6 docs         - [ ] P7 final
 - [ ] T  black-box matrix (appended user requirement: 100/100 before "done")
 
@@ -35,6 +35,9 @@ Branch: finish/master-v1   Last commit: df382d4 (P0 commit pending)   Node: v24.
 - P1: tsc=0, lint=0, test=43/43 (new script), build=0; ci.yml parses (js-yaml):
   jobs lint,typecheck,test,build; build.needs=[lint,typecheck,test]; node-version 22 x4;
   0 FIREBASE lines; test job = npm ci + npm test. Migration check intentionally NOT added (P2).
+- P2: tsc=0, lint=0, test=43/43; ci.yml parses: jobs lint,typecheck,test,migrations,build;
+  migrations step = `bash scripts/check-migrations-ci.sh`; check run locally via Git bash →
+  exit 1 with exactly the 014/015/016 warnings (fails ON PURPOSE until applied — by design).
 
 ## Decisions & assumptions (one line each, with reason)
 - P0: proceeding on fork despite provenance delta — bcdd2b6 is an ancestor; user ordered continuation.
@@ -55,7 +58,9 @@ Branch: finish/master-v1   Last commit: df382d4 (P0 commit pending)   Node: v24.
 - (FROZEN list from Section 6 — record observations only, see below)
 
 ## Needs the user (DB / browser / credentials)
-- P2: applying migrations 014-016 to production is user's action (no DB access from here).
+- P2 DONE as info task: apply 014→015→016 in production, then add the three filenames to
+  `.migrations-applied`. Ordered checklist with proof-SQL: `docs/MIGRATIONS_TO_APPLY.md`.
+  Until then the CI "Migrations" job fails on purpose (verified exit 1 locally).
 - T: full GUI black-box in a real browser needs a browser automation tool (none available in this
   session); HTTP-level black-box against a local `next start` is the substitute — recorded as scope.
 
@@ -66,7 +71,19 @@ Branch: finish/master-v1   Last commit: df382d4 (P0 commit pending)   Node: v24.
 - (none yet)
 
 ## Findings (code-verified vs runtime-verified), each with file:line
-- (none yet)
+- P2 (code-verified): 016's rule is fully supported by the engine — `min_sum_of` +
+  `tolerance_pct` at `validation-engine.ts:59-73` (default 0.01 = the rule's value); fields
+  `bua_substructure`/`bua_superstructure` exist at `project-input-config.ts:161-162`.
+- P2 (code-verified): 016's cross_field rule is ADVISORY, not blocking — blocking is
+  `required`-only at `create-project/page.tsx:1448` and `status/route.ts:90-96`.
+- P2 (code-verified): 015 safe either way — both 'Electrical' and 'Sustainability' are in the
+  hardcoded category lists (`types/index.ts:17`, `admin/kpi-library/page.tsx:32`,
+  `kpi-engine-client.tsx:122`, `repository/[id]/page.tsx:454`).
+- P2 (code-verified): 014 pre-state only causes repeated identical advisory messages
+  (`validation-engine.ts:21` loops all rules, no dedupe); no crash. Post-014, admin API
+  duplicate-rule create now 500s (unique violation) instead of silently duplicating.
+- P2 (code-verified): 016 WITHOUT 014 first would insert a duplicate row per run
+  (`ON CONFLICT DO NOTHING` has no target and no unique index yet) → order 014→015→016.
 
 ## FROZEN observations (record only, change nothing)
 - (none yet)
