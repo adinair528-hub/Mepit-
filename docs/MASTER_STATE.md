@@ -2,7 +2,7 @@
 Branch: finish/master-v1   Last commit: df382d4 (P0 commit pending)   Node: v24.14.1
 
 ## Phase status
-- [x] P0 setup/baseline   - [x] P1 safety net   - [x] P2 migrations   - [ ] P3 dead code
+- [x] P0 setup/baseline   - [x] P1 safety net   - [x] P2 migrations   - [x] P3 dead code
 - [ ] P4 audit            - [ ] P5 UI (21st)     - [ ] P6 docs         - [ ] P7 final
 - [ ] T  black-box matrix (appended user requirement: 100/100 before "done")
 
@@ -37,7 +37,9 @@ Branch: finish/master-v1   Last commit: df382d4 (P0 commit pending)   Node: v24.
   0 FIREBASE lines; test job = npm ci + npm test. Migration check intentionally NOT added (P2).
 - P2: tsc=0, lint=0, test=43/43; ci.yml parses: jobs lint,typecheck,test,migrations,build;
   migrations step = `bash scripts/check-migrations-ci.sh`; check run locally via Git bash →
-  exit 1 with exactly the 014/015/016 warnings (fails ON PURPOSE until applied — by design).
+  exit 1 exactly the 014/015/016 warnings (fails ON PURPOSE until applied — by design).
+- P3 commit ee8702f (git rm services.ts): tsc=0, lint=0, test=43/43.
+- P3 commit e884075 (Firebase comments + audit-report move): tsc=0, lint=0, test=43/43, build=0.
 
 ## Decisions & assumptions (one line each, with reason)
 - P0: proceeding on fork despite provenance delta — bcdd2b6 is an ancestor; user ordered continuation.
@@ -55,7 +57,9 @@ Branch: finish/master-v1   Last commit: df382d4 (P0 commit pending)   Node: v24.
   services.ts reads them (grep-verified: `@/lib/supabase` imported solely by services.ts).
 
 ## Needs a decision (client / user)
-- (FROZEN list from Section 6 — record observations only, see below)
+- `src/lib/supabase.ts` (browser Supabase client) is now unreferenced after services.ts
+  removal. Prompt forbids deleting files not on its list → left in place. Recommend deletion
+  (browser-never-talks-to-Supabase architecture), but waiting for user approval.
 
 ## Needs the user (DB / browser / credentials)
 - P2 DONE as info task: apply 014→015→016 in production, then add the three filenames to
@@ -84,6 +88,14 @@ Branch: finish/master-v1   Last commit: df382d4 (P0 commit pending)   Node: v24.
   duplicate-rule create now 500s (unique violation) instead of silently duplicating.
 - P2 (code-verified): 016 WITHOUT 014 first would insert a duplicate row per run
   (`ON CONFLICT DO NOTHING` has no target and no unique index yet) → order 014→015→016.
+- P3 (code-verified): services.ts was dead — repo-wide grep found only a doc comment
+  (`api.ts:8`). Its `runFormulaEngine` (services.ts:350-529) is logic-identical to
+  `engineering.ts:3-182`; `calculateSimilarity` identical to `engineering.ts:184-243`.
+  Unique helpers `getSimilarProjectsAsync` (750-783) and `calculateConfidence` (787-823)
+  have live, richer equivalents in `learning-engine.ts:144-158` (two-phase scoring) and
+  `learning-engine.ts:224-256` (confidence with outlier/match factors). Deleted in ee8702f.
+- P3 (code-verified): deleting services.ts orphaned `src/lib/supabase.ts` (its only
+  importer; grep now returns 0). NOT deleted — not on the prompt's list; see Needs a decision.
 
 ## FROZEN observations (record only, change nothing)
 - (none yet)
