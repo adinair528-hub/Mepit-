@@ -1,9 +1,9 @@
 # MASTER STATE (working memory — update after every phase)
-Branch: finish/master-v1   Last commit: 492858b (P4 audit commit pending)   Node: v24.14.1
+Branch: finish/master-v1   Last commit: f12aafd (P5 commit pending)   Node: v24.14.1
 
 ## Phase status
 - [x] P0 setup/baseline   - [x] P1 safety net   - [x] P2 migrations   - [x] P3 dead code
-- [x] P4 audit            - [ ] P5 UI (21st)     - [ ] P6 docs         - [ ] P7 final
+- [x] P4 audit            - [x] P5 UI (21st)     - [ ] P6 docs         - [ ] P7 final
 - [ ] T  black-box matrix (appended user requirement: 100/100 before "done")
 
 ## Baseline vs 2.9: DIFFERENCES (all environmental or from the 6 commits after bcdd2b6)
@@ -42,6 +42,10 @@ Branch: finish/master-v1   Last commit: 492858b (P4 audit commit pending)   Node
 - P3 commit e884075 (Firebase comments + audit-report move): tsc=0, lint=0, test=43/43, build=0.
 - P4 commit 492858b (kpi-engine error state): tsc=0, lint=0, test=43/43. (End-of-P4 build
   deferred to P5's build per Section 5 — build was green at end of P3.)
+- P5: tsc=0, lint=0, test=43/43 after final edits; build=0 end-of-P5 (all routes, ƒ Proxy
+  (Middleware)); `npx 21st check` exit 0 — 0 NEW findings on touched files (only pre-existing
+  stage-comparison:97 text-[11px] and :110 uppercase remain; motion-transition-all at
+  create-project:2158 is the pre-existing progress bar, line-shifted by the inserts).
 
 ## Decisions & assumptions (one line each, with reason)
 - P0: proceeding on fork despite provenance delta — bcdd2b6 is an ancestor; user ordered continuation.
@@ -91,11 +95,78 @@ Branch: finish/master-v1   Last commit: 492858b (P4 audit commit pending)   Node
 - T: full GUI black-box in a real browser needs a browser automation tool (none available in this
   session); HTTP-level black-box against a local `next start` is the substitute — recorded as scope.
 
-## 21st: wiring found? CLI-only (npx 21st 1.19.0; no MCP tool, no API_KEY_21ST, no skill)
-  usage: get_usage tool NOT available (no 21st skill in session)  installs used: 0/2
+## 21st: CLI-only (npx 21st 1.19.0; no MCP tool, no API_KEY_21ST, no skill)
+  usage: get_usage tool NOT available (no 21st skill in session) → used `npx 21st usage --json`.
+  P5 evidence (2026-12-16): freeRetrievalsPerDay=2, remaining=0 today (resets ~11 h); credits
+  balance=0. Catalog path: `npx 21st find "badge" --limit 5 --json` = FREE search → id 3560
+  ReUI Badge (sean0205 / ReUI library / MIT / 1356 installs); `npx 21st find 3560`
+  (get_component) returned the source ONCE — captured but truncated by my own `-First 80`
+  (kept: base cva string + interfaces + variant block start); retry → "Free 21st component
+  limit reached (2/day, resets in about 11 h)". `npx 21st add sean0205/badge-2` (official
+  install) FAILS on this machine: "Failed to launch npx: spawn npx ENOENT" (Windows spawns
+  `npx` without shell/PATHEXT); direct `npx shadcn add https://21st.dev/r/...` →
+  "Authentication required" (needs API_KEY_21ST env; deliberately NOT extracted from
+  auth.json per secret rule). installs used: 0/2 (both attempts failed pre-install).
+  Shipped: src/components/ui/badge.tsx = adapted subset of the retrieved catalog source
+  (provenance header in file; base+interfaces verbatim, variant values completed against
+  project tokens — globals.css defines no --destructive-foreground, so destructive follows
+  button.tsx:18-19 tinted style); `radix-ui` added as the component's declared npm dep.
+  `npx 21st check` (free, local): exit 0, 0 new findings on this phase's files.
+
+### P5 ranking (candidate audit complete; at most 2 chosen, all-7 admission test)
+- CHOSEN #1 = A. Form section completeness badges (create-project nav, :2121-2160).
+  Problem: sticky section nav shows titles + overall progress % but no per-section counts of
+  KPI-blocking missing fields; engineers discover gaps only after Save/Submit, when the amber
+  banner (:2337-2367) lists everything at once and jumps to step 0.
+  Data source: buildKpiMissingWarnings(form) (:693-730) — synchronous, already computes exactly
+  "KPI-blocking missing fields" with a stepKey per group. Attribution per field:
+  stepOwningField() = config render location (ENGINEERING_SERVICE_GROUPS fields+subGroups =
+  precisely what renderGroupContent renders, :1715-1740; verified field-by-field: total_tr→hvac
+  config:712, lighting_load_w→hvac :722, hvac_cost→hvac :786, electrical/bms/cctv_cost→
+  electrical-dg :871/:878/:886, stp/phe_cost→plumbing-phe :951, ff/fapa_cost→fire-fighting
+  :977/:986, dg_capacity_kva→electrical-dg :828, transformer_capacity_kva→electrical-dg :817,
+  location_*→identity custom render :2191-2250,
+  total_mep_cost→TOTAL_COST_FIELDS config:1014 rendered :2317), falling back to the group's
+  stepKey for fields with no step input (dg_cost→total via Cost Summary table :2284;
+  total_airflow_cfm + annual_energy_kwh→builder's electrical-dg, banner-only inputs — no
+  render site, grep-verified).
+  Why stepKey alone is NOT used: the builder lumps total_tr/lighting_load_w (HVAC fields) into
+  stepKey 'electrical-dg' (:707-713) → badges would point at the wrong section.
+  Acceptance: empty form → each section's badge count = number of KPI-missing fields rendering
+  in it — identity 2, hvac 3, electrical-dg 7 (5 config + 2 banner-only fallback),
+  plumbing-phe 2, fire-fighting 2, total 2 (sum 18 = builder's field total); fill total_tr →
+  hvac badge alone decrements; badge carries sr-only "N KPI inputs missing in this section";
+  zero validation/submit change (builder untouched).
+- CHOSEN #2 = B. Stage comparison table readability (stage-comparison-table.tsx).
+  Problems (all in one component): (1) raw hex #2563eb/#eff6ff/#1e40af foreign to grune
+  tokens (:124-132); (2) 9px "CHANGED" tag absolutely positioned overlapping cell values
+  (:132); (3) no sticky header row — stage names/status scroll away while scanning long field
+  lists (wrapper :85, TableHeader :87).
+  Acceptance: zero hex colors (border-l-primary/bg-primary/10/text-primary), CHANGED tag =
+  inline Badge ≥11px never overlapping, header row sticky inside a max-h scroll viewport that
+  is a keyboard-focusable labelled region, sticky first column (:89/:113) + horizontal scroll
+  unchanged, identical rows/values, legend text (:628-630 in page.tsx) still accurate.
+- REJECTED = C. Dashboard states: rate-limit panel already has loading (:361-362), error
+  (:363-364), empty (:313-314); typology empty-checked (:495); only gap = recentActivity empty
+  state (:225 renders only when >0) — too thin to rank above A/B, both of which sit on primary
+  workflows. Not shipped (max 2 allowed).
 
 ## UI changes shipped: candidate | source | deps added | acceptance check
-- (none yet)
+- A. Section completeness badges (create-project section navigator) | 21st catalog Badge id 3560
+  (adapted — see 21st section) | radix-ui (catalog component's declared dep) | empty form →
+  identity 2, hvac 3, electrical-dg 7, plumbing-phe 2, fire-fighting 2, total 2 (sums to 18 =
+  builder's field total; attribution = stepOwningField config render location with stepKey
+  fallback for banner-only fields); fill total_tr → hvac badge decrements alone; badge carries
+  sr-only "N KPI inputs missing in this section"; buildKpiMissingWarnings + submit gates
+  untouched → gate green (tsc=0, lint=0, 43/43) + build=0.
+- B. Stage comparison readability (stage-comparison-table.tsx) | same Badge + Table
+  containerClassName/containerProps (additive props) | none beyond A's | zero hex colors —
+  cell = border-l-4 border-l-primary bg-primary/10 hover:bg-primary/15 font-bold (was
+  #2563eb/#eff6ff/#1e40af), CHANGED = inline Badge default text-xs ≥12px never overlapping
+  (was 9px absolute over the value); header row sticky top-0 (z-20, corner z-30) inside
+  max-h-[65vh] scroll region exposed as tabIndex=0 role=region aria-label="Stage comparison
+  table"; sticky first column + horizontal scroll unchanged; identical rows/values; legend
+  (repository/[id]:628-630) still accurate → gate + build green.
 
 ## Findings (code-verified vs runtime-verified), each with file:line
 - P2 (code-verified): 016's rule is fully supported by the engine — `min_sum_of` +

@@ -10,6 +10,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { Badge } from '@/components/ui/badge';
 import { PROJECT_INPUT_FIELD_META, formatProjectInputValue, type ProjectInputField } from '@/lib/project-input-config';
 import { getProjectStageLabel } from '@/lib/project-stages';
 import type { Project, ProjectInputs } from '@/types';
@@ -83,12 +84,15 @@ export function StageComparisonTable({
 }) {
   return (
     <div className="overflow-x-auto">
-      <Table>
+      <Table
+        containerClassName="max-h-[65vh]"
+        containerProps={{ role: 'region', 'aria-label': 'Stage comparison table', tabIndex: 0 }}
+      >
         <TableHeader>
           <TableRow>
-            <TableHead className="sticky left-0 z-10 min-w-56 bg-background">Field</TableHead>
+            <TableHead className="sticky left-0 top-0 z-30 min-w-56 bg-background">Field</TableHead>
             {snapshots.map((snapshot) => (
-              <TableHead key={snapshot.project.id} className="min-w-56">
+              <TableHead key={snapshot.project.id} className="sticky top-0 z-20 min-w-56 bg-background">
                 <span className="block font-medium">{getProjectStageLabel(snapshot.project.project_stage)}</span>
                 <span className="block text-[11px] font-normal text-muted-foreground">
                   {snapshot.project.status} · v{snapshot.project.version}
@@ -120,17 +124,16 @@ export function StageComparisonTable({
                     return (
                       <TableCell
                         key={`${snapshot.project.id}-${field}`}
-                        className="text-sm"
-                        style={changed ? {
-                          position: 'relative',
-                          borderLeft: '4px solid #2563eb',
-                          backgroundColor: '#eff6ff',
-                          color: '#1e40af',
-                          fontWeight: 700,
-                        } : undefined}
+                        className={changed
+                          ? 'border-l-4 border-l-primary bg-primary/10 text-sm font-bold hover:bg-primary/15'
+                          : 'text-sm'}
                       >
-                        {changed && <div style={{ position: 'absolute', top: 2, right: 4, fontSize: 9, color: '#2563eb', fontWeight: 700 }}>CHANGED</div>}
                         <span className="flex items-center gap-1.5">
+                          {changed && (
+                            <Badge variant="default" className="h-4 shrink-0 px-1 font-semibold">
+                              CHANGED
+                            </Badge>
+                          )}
                           {formatStageComparisonValue(field, value)}
                         </span>
                       </TableCell>

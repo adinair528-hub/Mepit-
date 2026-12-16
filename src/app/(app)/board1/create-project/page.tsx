@@ -16,6 +16,7 @@ import {
   refreshSession,
   type ValidationError,
 } from '@/lib/api';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -729,6 +730,21 @@ function buildKpiMissingWarnings(form: FormState): KpiMissingGroup[] {
   return groups;
 }
 
+// Which form section renders a given field — used to attribute KPI-missing counts to the
+// right nav item. Config groups are exactly what renderGroupContent renders (see below);
+// identity and the cost summary render hand-picked lists; anything with no step input
+// (dg_cost, total_airflow_cfm, annual_energy_kwh — banner-only) falls back to the warning
+// group's own stepKey.
+function stepOwningField(field: string): string | null {
+  if (field === 'location_city' || field === 'location_state') return 'identity';
+  if ((TOTAL_COST_FIELDS as readonly string[]).includes(field)) return 'total';
+  for (const group of ENGINEERING_SERVICE_GROUPS) {
+    if ((group.fields as readonly string[]).includes(field)) return group.key;
+    if (group.subGroups?.some((sub) => (sub.fields as readonly string[]).includes(field))) return group.key;
+  }
+  return null;
+}
+
 const FieldError = memo(function FieldError({ error }: { error?: string }) {
   if (!error) return null;
   return <p className="text-xs text-destructive">{error}</p>;
@@ -1255,6 +1271,19 @@ function CreateProjectForm() {
     }
     return next;
   }, [projectFieldErrors, validationErrors]);
+
+  // Nav completeness badges: count the KPI-blocking missing fields that render in each
+  // section (see stepOwningField). Display-only — submit gates are untouched.
+  const kpiMissingByStep = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const group of buildKpiMissingWarnings(form)) {
+      for (const entry of group.fields) {
+        const stepKey = stepOwningField(entry.field) ?? group.stepKey;
+        counts[stepKey] = (counts[stepKey] ?? 0) + 1;
+      }
+    }
+    return counts;
+  }, [form]);
 
   // Compute derived fields for live display
   const computedFields = useMemo(() => getComputedFields(form), [form]);
@@ -2143,6 +2172,15 @@ function CreateProjectForm() {
                 >
                   <span className="w-5 text-xs tabular-nums">{String(index + 1).padStart(2, '0')}</span>
                   <span className="min-w-0 flex-1 truncate">{step.title}</span>
+                  {(kpiMissingByStep[step.key] ?? 0) > 0 && (
+                    <Badge
+                      variant="outline"
+                      className="h-4 min-w-4 shrink-0 rounded-full border-amber-300 bg-amber-50 px-1 font-semibold tabular-nums text-amber-800"
+                    >
+                      <span aria-hidden="true">{kpiMissingByStep[step.key]}</span>
+                      <span className="sr-only">{kpiMissingByStep[step.key]} KPI inputs missing in this section</span>
+                    </Badge>
+                  )}
                   {step.customSection && (
                     <span className="shrink-0 text-muted-foreground" aria-hidden>★</span>
                   )}
